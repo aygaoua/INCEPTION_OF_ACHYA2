@@ -1,0 +1,47 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+# Inception-of-Things - Part 2: K3s and Three Simple Applications
+#
+# Single VM:
+#   - azgaouaS   (K3s server mode)         -> 192.168.56.110
+#
+# Resources: 1 CPU, 512 MB RAM (or 1024 MB)
+# SSH: passwordless access via Vagrant default key
+#
+# This VM runs 3 web applications accessible via HOST-based routing:
+#   app1.com  -> app1
+#   app2.com  -> app2 (3 replicas)
+#   default   -> app3
+
+VAGRANTFILE_API_VERSION = "2"
+
+VM_BOX       = "ubuntu/jammy64"
+VM_BOX_URL   = "https://cloud-images.ubuntu.com/releases/22.04/release/ubuntu-22.04-server-cloudimg-amd64-vagrant.box"
+VM_CPUS      = 1
+VM_MEMORY    = 512
+NETWORK_IP_S = "192.168.56.110"
+
+Vagrant.configure(VAGRANTFILE_API_VERSION) do |config|
+
+  config.vm.define "azgaouaS" do |control|
+    control.vm.box = VM_BOX
+    control.vm.box_url = VM_BOX_URL
+    control.vm.hostname = "azgaouaS"
+
+    # Private network with dedicated IP
+    control.vm.network "private_network", ip: NETWORK_IP_S
+
+    # Provider settings (VirtualBox)
+    control.vm.provider "virtualbox" do |v|
+      v.name = "azgaouaS"
+      v.cpus = VM_CPUS
+      v.memory = VM_MEMORY
+    end
+
+    # Provision: install K3s server + kubectl + deploy 3 apps + Ingress
+    control.vm.provision "shell", path: "scripts/setup_k3s.sh"
+    control.vm.provision "shell", path: "scripts/deploy_apps.sh"
+  end
+
+end

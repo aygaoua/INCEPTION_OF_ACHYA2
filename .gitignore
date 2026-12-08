@@ -1,0 +1,20 @@
+# Vagrant
+.vagrant/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Kubernetes / K3d
+kubeconfig
+*.kubeconfig
+
+# Token files
+node-token.txt
