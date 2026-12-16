@@ -22,13 +22,7 @@ curl -sfL https://get.k3s.io | sh -s - server \
   --advertise-address 192.168.56.110 \
   --node-ip 192.168.56.110 \
   --write-kubeconfig-mode 644 \
-  --disable traefik 2>/dev/null || \
-  curl -sfL https://get.k3s.io | sh -s - server \
-  --cluster-init \
-  --tls-san 192.168.56.110 \
-  --advertise-address 192.168.56.110 \
-  --node-ip 192.168.56.110 \
-  --write-kubeconfig-mode 644
+  --disable=traefik
 
 echo ">>> Waiting for K3s to be ready..."
 for i in $(seq 1 30); do
