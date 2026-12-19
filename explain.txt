@@ -1,0 +1,209 @@
+K3s and K3d: everything you need to know
+Part A: K3s
+1. What it is
+
+K3s is a certified, lightweight Kubernetes distribution. It runs the same Kubernetes API, so kubectl, manifests, and concepts are identical to full K8s. What changes is the packaging:
+
+One binary runs the whole control plane and the node components.
+SQLite is the default datastore instead of etcd.
+Non-essential code (legacy and alpha features, in-tree cloud providers) is stripped out.
+Essential add-ons are bundled and auto-deployed.
+
+The name is a joke: K8s has 10 letters, so a half-sized version would be "K5s", and K3s is smaller still.
+
+2. Internal architecture
+
+On a server node, one k3s server process contains:
+
+kube-apiserver: the front door, where every kubectl command goes
+scheduler: decides which node a pod runs on
+controller-manager: runs the control loops (Deployments, ReplicaSets, and so on)
+kine: a shim that translates the etcd API to SQLite, MySQL, or Postgres
+kubelet and kube-proxy: so the server can also run workloads
+containerd: the container runtime
+
+On an agent node, k3s agent runs the kubelet, kube-proxy, and containerd. It talks to the server over a tunnel proxy on port 6443.
+
+K3s is a single process, but it is not a monolith in terms of behavior. You still get all the normal Kubernetes objects.
+
+3. Bundled components
+Component	What it does	Can be disabled with
+containerd	Runs containers (no Docker needed)	n/a
+Flannel	CNI, pod networking (VXLAN by default)	--flannel-backend=none
+CoreDNS	Cluster DNS (svc.namespace.svc.cluster.local)	--disable coredns
+Traefik	Ingress controller (ports 80/443)	--disable traefik
+ServiceLB	Makes LoadBalancer Services work on bare metal	--disable servicelb
+local-path-provisioner	Default StorageClass using node disk	--disable local-storage
+metrics-server	Powers kubectl top	--disable metrics-server
+Helm controller	Deploys HelmChart custom resources	--disable-helm-controller
+
+Note: K3s ships Traefik as a Helm chart that its Helm controller installs automatically.
+
+4. Datastore options
+Mode	When
+SQLite (default)	Single server, simplest, which is what you use for IoT
+Embedded etcd (--cluster-init)	High availability with 3 or more servers
+External DB (MySQL, Postgres, etcd)	HA with a separate database
+5. Installation and roles
+
+The install script (get.k3s.io) downloads the binary, creates a systemd service, and starts it. It is controlled through environment variables:
+
+bash
+# Server
+curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --node-ip=192.168.56.110 --flannel-iface=eth1" sh -
+
+# Agent
+curl -sfL https://get.k3s.io | K3S_URL=https://<server-ip>:6443 K3S_TOKEN=<token> sh -s - agent
+
+Useful variables:
+
+INSTALL_K3S_EXEC: arguments passed to k3s
+K3S_URL: presence of this makes the script install an agent
+K3S_TOKEN: the join secret
+INSTALL_K3S_VERSION: pin a version
+INSTALL_K3S_SKIP_START: install without starting
+
+Server flags worth knowing:
+
+--node-ip: the IP this node advertises inside the cluster
+--advertise-address: the IP the API server advertises
+--flannel-iface: the interface Flannel uses for pod traffic
+--write-kubeconfig-mode 644: lets non-root users read the kubeconfig
+--tls-san: extra names/IPs for the API certificate
+--disable <component>: skip a bundled add-on
+--cluster-init: start embedded etcd for HA
+
+By default a server is also a worker. To keep workloads off it, taint it with --node-taint CriticalAddonsOnly=true:NoExecute.
+
+6. Important files and paths
+Path	Content
+/etc/rancher/k3s/k3s.yaml	Kubeconfig (admin credentials)
+/etc/rancher/k3s/config.yaml	Optional config file (alternative to flags)
+/var/lib/rancher/k3s/server/node-token	Join token
+/var/lib/rancher/k3s/server/manifests/	Any YAML here is auto-applied by K3s
+/var/lib/rancher/k3s/server/db/	SQLite or etcd data
+/usr/local/bin/k3s-uninstall.sh	Removes a server
+/usr/local/bin/k3s-agent-uninstall.sh	Removes an agent
+7. Networking you should understand
+Ports: 6443/tcp (API server), 8472/udp (Flannel VXLAN), 10250/tcp (kubelet).
+Pod CIDR: 10.42.0.0/16 by default; Service CIDR: 10.43.0.0/16.
+Flannel VXLAN wraps pod-to-pod traffic across nodes in UDP packets. It needs to know which interface carries inter-node traffic, which is why --flannel-iface matters in Vagrant.
+Service types:
+ClusterIP: internal only
+NodePort: opens a port on every node
+LoadBalancer: in K3s, ServiceLB assigns the node IP
+Ingress: Traefik listens on ports 80/443 of the node and routes by Host header and path to Services.
+8. Everyday commands
+bash
+kubectl get nodes -o wide
+kubectl get pods -A
+kubectl describe node <name>
+kubectl logs <pod>
+sudo systemctl status k3s            # server
+sudo systemctl status k3s-agent      # agent
+sudo journalctl -u k3s -f
+sudo k3s crictl ps                   # containers via containerd
+sudo k3s check-config                # verify kernel support
+Part B: K3d
+1. What it is
+
+K3d is a wrapper that runs K3s inside Docker containers. It is not a Kubernetes distribution. It is a tool that creates and manages K3s clusters on top of Docker. It is a community project (originally by Rancher, now maintained as k3d-io).
+
+Why it exists: creating a VM takes minutes and gigabytes. Creating a container takes seconds and megabytes. K3d gives you a full multi-node cluster on a laptop quickly, and you can delete and recreate it freely.
+
+2. How it works
+Your machine
+└── Docker
+    ├── k3d-mycluster-serverlb   (nginx load balancer, exposes ports to host)
+    ├── k3d-mycluster-server-0   (K3s server in a container)
+    ├── k3d-mycluster-agent-0    (K3s agent in a container)
+    └── k3d-mycluster-agent-1
+    + a Docker network: k3d-mycluster
+Each node is a Docker container running the rancher/k3s image.
+All nodes share a dedicated Docker network.
+The serverlb container proxies port 6443 to the server(s) and forwards any ports you map from your host into the cluster.
+K3d merges the kubeconfig into ~/.kube/config and switches your context to k3d-<name>, so kubectl works immediately.
+The pods run inside those node containers (containers in containers, via containerd inside each node container).
+3. Core commands
+bash
+# Create
+k3d cluster create mycluster
+k3d cluster create mycluster --servers 1 --agents 2
+k3d cluster create mycluster -p "8080:80@loadbalancer"   # host 8080 -> cluster port 80
+
+# Manage
+k3d cluster list
+k3d cluster stop mycluster
+k3d cluster start mycluster
+k3d cluster delete mycluster
+
+# Inspect
+k3d node list
+k3d kubeconfig get mycluster
+
+# Images and registries
+k3d image import myimage:tag -c mycluster
+k3d registry create myregistry
+4. The port mapping concept
+
+Nodes live inside Docker's network, so your host cannot reach Traefik directly. The -p "8080:80@loadbalancer" flag tells the serverlb container to publish host port 8080 and forward it to port 80 on the cluster's nodes, where Traefik listens. Without it, ingress is unreachable from your host (you would use kubectl port-forward instead).
+
+5. Limits to be aware of
+It needs Docker running and uses a fair amount of RAM, which is a concern if you run many nodes.
+It is built for development and testing, not production.
+Networking is Docker networking, not real VM networking, so there is no eth1 or --flannel-iface problem like in Vagrant.
+Persistent data disappears when the cluster is deleted unless you mount volumes.
+Part C: K3s vs K3d side by side
+	K3s	K3d
+Is a...	Kubernetes distribution	Tool that runs K3s in Docker
+Runs on	A real or virtual machine	Docker containers
+Nodes are	Machines/VMs	Containers
+Startup time	Minutes (with VM)	Seconds
+Needs	Linux host	Docker
+Use case	Edge, IoT, small real clusters	Local dev, CI, quick tests
+Kubernetes API	Real	Same (it is K3s inside)
+In IoT project	P1 and P2	P3
+Part D: How it ties to the project
+P1: you install K3s manually on two VMs, so you learn server/agent roles, tokens, and node networking.
+P2: one K3s server, so you learn Deployments, Services, and Traefik Ingress.
+P3: you use K3d to get a throwaway cluster quickly, then install Argo CD on it for GitOps.
+Part E: Likely defense questions
+What is K3s, and how is it different from K8s?
+What is K3d, and how is it different from K3s?
+What does the token do, and where is it stored?
+What are the server and agent roles?
+What is Traefik, and why didn't you install an ingress controller yourself?
+Why --flannel-iface and --node-ip in P1?
+Why is K3d better for P3 than Vagrant VMs?
+What does -p 8080:80@loadbalancer do?
+Where does K3s store its data and kubeconfig?
+How would you make K3s highly available?
+
+If you want, I can go deeper on any section, such as Flannel networking, how Ingress routing actually works, or the K3d setup for P3.
+
+
+
+
+
+
+local     9d08d9a5c2f39b5bff19c5fa097498016034ede6a071d8131b129990f78e70d3
+local     9d09bc134652adb14cca545eecd33610e31f6505e1f14e10926a3b57195c8b99
+local     12d11f0c5a09a97ecdc235daa99a84577efe3da1cc02fbd790353e5ca27fe577
+local     44ca723043c63c97ee8ffc8860d57b84c7c3dfc8557417479329603d8da3d146
+local     121ebc24622458b437ee41bbea4cd8a7ce94d696d9e346da8d2d17741afd536c
+local     875a25c8b1258eb37eb182ec286f3d2f4946f6b1f2f5c3cd6948a2c4fcdf3d9e
+local     b1550d633486f343ff6fe0f441076a8a64d2fde1088a1dc168578d6c8eb27fe7
+local     c992b4937437a16664332547a1daaf279a605c1734ca9ce802a4bbbbebf7a497
+local     dfed1c56698a9fe9927cbca6a313f021d4fc28c59ee018a74d23a5b2e9c63eed
+local     e56dd2fdd81a1986d91cb1c73c7a1e3ecf2ca5d33ff7f9c083bbf8b1beb1ed87
+local     f13dee7f958d191006760a981abbe2cf94f7babf46289dbd4b4cdf99fd3043cd
+local     freellmapi_freellmapi-data
+local     lmorphine-search_pgdata
+local     mono_test_postgres_data
+local     mono_test_rabbitmq_data
+local     orders-management-bugs_pgdata
+
+
+
+
+ f441cce966f8 a01825d9ebed 2031be1f65ca e5cf02828f14 6963cd2ebce1 f1cf978433fb e07498b1e6cc 108b27c919e6 de912cbbf07f
