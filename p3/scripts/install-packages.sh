@@ -6,17 +6,8 @@
 # ============================================================================
 set -e
 
-echo ">>> Updating package list..."
-apt-get update -y
-
 echo ">>> Installing prerequisites..."
-apt-get install -y \
-  curl \
-  ca-certificates \
-  gnupg \
-  lsb-release \
-  apt-transport-https \
-  software-properties-common
+apt-get update -y && apt-get install -y curl ca-certificates gnupg lsb-release apt-transport-https software-properties-common
 
 echo ">>> Installing Docker..."
 # Add Docker's official GPG key

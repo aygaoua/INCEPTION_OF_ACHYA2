@@ -19,7 +19,7 @@ VAGRANTFILE_API_VERSION = "2"
 VM_BOX       = "ubuntu/jammy64"
 VM_BOX_URL   = "https://cloud-images.ubuntu.com/releases/22.04/release/ubuntu-22.04-server-cloudimg-amd64-vagrant.box"
 VM_CPUS      = 1
-VM_MEMORY    = 1024
+VM_MEMORY    = 512
 NETWORK_IP_S = "192.168.56.110"
 
 Vagrant.configure(VAGRANTFILE_API_VERSION) do |config|

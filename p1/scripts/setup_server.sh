@@ -5,27 +5,21 @@
 # ============================================================================
 set -e
 
-echo ">>> Updating package list..."
-apt-get update -y
-
 echo ">>> Installing prerequisites..."
-apt-get install -y \
-  curl \
-  ca-certificates \
-  gnupg \
-  lsb-release
+apt-get update -y && apt-get install -y curl ca-certificates gnupg lsb-release
 
 echo ">>> Installing K3s in server (controller) mode..."
-# Install K3s server with:
-#   - cluster-init for single-node or multi-node cluster
-#   - tls-san for the server IP (needed for kubectl access)
-#   - advertise-address and node-ip bound to the private network IP
+# Install K3s server with minimal footprint (no Traefik, no metrics, no storage/cloud controllers):
 curl -sfL https://get.k3s.io | sh -s - server \
   --cluster-init \
   --tls-san 192.168.56.110 \
   --advertise-address 192.168.56.110 \
   --node-ip 192.168.56.110 \
-  --write-kubeconfig-mode 644
+  --write-kubeconfig-mode 644 \
+  --disable traefik \
+  --disable servicelb \
+  --disable metrics-server \
+  --disable local-storage
 
 echo ">>> Waiting for K3s to be ready..."
 for i in $(seq 1 30); do

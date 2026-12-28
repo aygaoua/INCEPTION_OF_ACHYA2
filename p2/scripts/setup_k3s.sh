@@ -5,15 +5,8 @@
 # ============================================================================
 set -e
 
-echo ">>> Updating package list..."
-apt-get update -y
-
 echo ">>> Installing prerequisites..."
-apt-get install -y \
-  curl \
-  ca-certificates \
-  gnupg \
-  lsb-release
+apt-get update -y && apt-get install -y curl ca-certificates gnupg lsb-release
 
 echo ">>> Installing K3s in server mode..."
 curl -sfL https://get.k3s.io | sh -s - server \

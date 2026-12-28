@@ -2,71 +2,42 @@
 # vi: set ft=ruby :
 
 # Inception-of-Things - Part 1: K3s and Vagrant
-#
-# Two VMs:
-#   - azgaouaS   (K3s server/controller)   -> 192.168.56.110
-#   - azgaouaSW  (K3s agent/worker)        -> 192.168.56.111
-#
-# Resources: 1 CPU, 512 MB RAM per VM
-# SSH: passwordless access via Vagrant default key
+# Two VMs: azgaouaS (server, 192.168.56.110) + azgaouaSW (agent, 192.168.56.111)
+# Optimized: 1 CPU, 512 MB RAM each, K3s with disabled extras for minimal footprint.
 
 VAGRANTFILE_API_VERSION = "2"
 
-# Configuration
 VM_BOX       = "ubuntu/jammy64"
 VM_BOX_URL   = "https://cloud-images.ubuntu.com/releases/22.04/release/ubuntu-22.04-server-cloudimg-amd64-vagrant.box"
 VM_CPUS      = 1
-VM_MEMORY    = 512  # MB (can be 1024)
+VM_MEMORY    = 512
 NETWORK_IP_S = "192.168.56.110"
 NETWORK_IP_SW = "192.168.56.111"
 NETWORK_NAME = "private_network"
 
 Vagrant.configure(VAGRANTFILE_API_VERSION) do |config|
+  config.vm.box = VM_BOX
+  config.vm.box_url = VM_BOX_URL
 
-  # ========================================================================
-  # VM 1: azgaouaS — K3s Server (Controller)
-  # ========================================================================
   config.vm.define "azgaouaS" do |control|
-    control.vm.box = VM_BOX
-    control.vm.box_url = VM_BOX_URL
     control.vm.hostname = "azgaouaS"
-
-    # Private network with dedicated IP
     control.vm.network NETWORK_NAME, ip: NETWORK_IP_S
-
-    # Provider settings (VirtualBox)
     control.vm.provider "virtualbox" do |v|
       v.name = "azgaouaS"
       v.cpus = VM_CPUS
       v.memory = VM_MEMORY
     end
-
-    # Passwordless SSH (Vagrant default key is used automatically)
-    # Provision: install K3s server + kubectl
     control.vm.provision "shell", path: "scripts/setup_server.sh"
   end
 
-  # ========================================================================
-  # VM 2: azgaouaSW — K3s Agent (Worker)
-  # ========================================================================
   config.vm.define "azgaouaSW" do |control|
-    control.vm.box = VM_BOX
-    control.vm.box_url = VM_BOX_URL
     control.vm.hostname = "azgaouaSW"
-
-    # Private network with dedicated IP
     control.vm.network NETWORK_NAME, ip: NETWORK_IP_SW
-
-    # Provider settings (VirtualBox)
     control.vm.provider "virtualbox" do |v|
       v.name = "azgaouaSW"
       v.cpus = VM_CPUS
       v.memory = VM_MEMORY
     end
-
-    # Passwordless SSH (Vagrant default key is used automatically)
-    # Provision: install K3s agent + kubectl
     control.vm.provision "shell", path: "scripts/setup_worker.sh"
   end
-
 end

@@ -5,14 +5,7 @@ metadata:
   labels:
     app: app1
 data:
-  index.html: |
-    <html>
-    <head><title>App 1</title></head>
-    <body>
-      <h1>Hello from App 1</h1>
-      <p>This is application number 1.</p>
-    </body>
-    </html>
+  index.html: "<html><head><title>App 1</title></head><body><h1>Hello from App 1</h1><p>This is application number 1.</p></body></html>"
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -39,6 +32,13 @@ spec:
         - name: app1-html
           mountPath: /usr/share/nginx/html/index.html
           subPath: index.html
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
       volumes:
       - name: app1-html
         configMap:
