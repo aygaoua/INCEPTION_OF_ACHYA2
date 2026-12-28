@@ -6,9 +6,8 @@ metadata:
 spec:
   project: default
   source:
-    # REPLACE with your public GitHub repository URL
-    # Repository name MUST contain a group member's login (e.g., azgaoua)
-    repoURL: https://github.com/azgaoua/inception-of-things-p3
+    # Public GitHub repository (name contains a group member's login)
+    repoURL: https://github.com/aygaoua/INCEPTION_OF_ACHYA2.git
     targetRevision: main
     # Path within the repo where deployment.yaml lives
     path: p3/confs

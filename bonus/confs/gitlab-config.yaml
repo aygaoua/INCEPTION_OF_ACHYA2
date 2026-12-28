@@ -1,3 +1,37 @@
-# Bonus: GitLab configuration files
-# Place GitLab helm values, manifests, and configs here
-# Only attempt after mandatory part is flawless
+# Bonus: GitLab Helm values
+# Integrates GitLab locally with the K3d cluster (Part 3 workloads).
+# Requires: helm, gitlab Helm repo, a K3d cluster named "mycluster".
+
+global:
+  hosts:
+    domain: local.gitlab.io
+    http:
+      port: 80
+      nodePort: 30080
+    https:
+      port: 443
+      nodePort: 30443
+  ssh:
+    port: 22
+    nodePort: 30022
+
+nginx:
+  # Expose GitLab via NodePort so it is reachable from the host VM
+  service:
+    type: NodePort
+    httpNodePort: 30080
+    httpsNodePort: 30443
+    sshNodePort: 30022
+
+# Ensure GitLab can reach the K3d cluster services (Part 3: argocd + dev namespaces)
+gitlab:
+  runner:
+    # GitLab CI runners register against this GitLab instance
+    enabled: false
+
+# Notes:
+# - GitLab root password is stored in secret: gitlab-gitlab-initial-root-password
+# - After install, configure a GitLab CI/CD pipeline (in your repo) that deploys
+#   the Part 3 application (p3/confs/deployment.yaml) to the dev namespace via kubectl/k3d.
+# - Everything from Part 3 (argocd, dev namespace, v1/v2 app) continues to run;
+#   GitLab is an additional local source for continuous deployment.
