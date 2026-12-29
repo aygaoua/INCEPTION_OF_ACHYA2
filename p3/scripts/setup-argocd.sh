@@ -18,13 +18,13 @@ kubectl apply -f ${CONFS_DIR}/namespace-dev.yaml
 kubectl apply -f ${CONFS_DIR}/deployment.yaml
 
 echo ">>> Installing Argo CD..."
-kubectl apply -n ${ARGOCD_NAMESPACE} -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+kubectl apply --server-side -n ${ARGOCD_NAMESPACE} -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
 
-echo ">>> Waiting for Argo CD to be ready..."
+echo ">>> Waiting for all Argo CD components to be ready..."
 kubectl wait --namespace ${ARGOCD_NAMESPACE} \
-  --for=condition=ready pod \
-  --selector=app.kubernetes.io/component=server \
-  --timeout=180s 2>/dev/null || echo ">>> Argo CD still starting..."
+  --for=condition=Ready pod \
+  --all \
+  --timeout=600s
 
 echo ">>> Applying Argo CD Application (points to your GitHub repo)..."
 kubectl apply -f ${CONFS_DIR}/argocd-app.yaml

@@ -12,7 +12,7 @@ k3d cluster create ${CLUSTER_NAME} \
   --agents 1 \
   --port "80:80@loadbalancer" \
   --port "443:443@loadbalancer" \
-  --port "8888:8888@loadbalancer"
+  --port "8888:30888@agent:0"
 
 echo ">>> Waiting for cluster to be ready..."
 kubectl wait --for=condition=ready nodes --all --timeout=120s
