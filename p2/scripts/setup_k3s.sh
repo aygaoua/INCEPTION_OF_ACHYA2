@@ -8,6 +8,16 @@ set -e
 echo ">>> Installing prerequisites..."
 apt-get update -y && apt-get install -y curl ca-certificates gnupg lsb-release
 
+# Add swap to prevent K3s OOM on low-memory VMs
+if [ ! -f /swapfile ]; then
+  echo ">>> Adding 1 GB swapfile..."
+  fallocate -l 1G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
 echo ">>> Installing K3s in server mode..."
 curl -sfL https://get.k3s.io | sh -s - server \
   --cluster-init \
@@ -17,14 +27,18 @@ curl -sfL https://get.k3s.io | sh -s - server \
   --write-kubeconfig-mode 644 \
   --disable=traefik
 
-echo ">>> Waiting for K3s to be ready..."
-for i in $(seq 1 30); do
-  if kubectl get nodes >/dev/null 2>&1; then
+echo ">>> Waiting for K3s API server to be ready..."
+for i in $(seq 1 60); do
+  if kubectl cluster-info >/dev/null 2>&1; then
     echo ">>> K3s server is ready."
     break
   fi
   sleep 2
 done
+if ! kubectl cluster-info >/dev/null 2>&1; then
+  echo "!!! ERROR: K3s API server did not become ready."
+  exit 1
+fi
 
 echo ">>> Installing kubectl..."
 ln -sf /usr/local/bin/kubectl /usr/bin/kubectl
