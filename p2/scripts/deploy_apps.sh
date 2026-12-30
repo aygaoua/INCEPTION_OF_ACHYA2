@@ -1,36 +1,28 @@
 #!/bin/bash
-# ============================================================================
-# deploy_apps.sh — Deploy 3 web applications with Ingress routing
-# Part 2: K3s and Three Simple Applications
-# ============================================================================
-set -e
+set -euo pipefail
 
-CONFS_DIR="/vagrant/confs"
+kubectl apply -f /home/vagrant/confs
+for app in app1 app2 app3; do
+  kubectl rollout status "deployment/$app-deployment" --timeout=180s
+done
 
-echo ">>> Deploying App 1..."
-kubectl apply -f ${CONFS_DIR}/app1-deployment.yaml
-
-echo ">>> Deploying App 2 (3 replicas)..."
-kubectl apply -f ${CONFS_DIR}/app2-deployment.yaml
-
-echo ">>> Deploying App 3 (default)..."
-kubectl apply -f ${CONFS_DIR}/app3-deployment.yaml
-
-echo ">>> Deploying Ingress..."
-kubectl apply -f ${CONFS_DIR}/ingress.yaml
-
-echo ">>> Waiting for deployments to be ready..."
-kubectl rollout status deployment/app1-deployment --timeout=60s
-kubectl rollout status deployment/app2-deployment --timeout=60s
-kubectl rollout status deployment/app3-deployment --timeout=60s
-
-echo ">>> All applications deployed."
-echo ""
-echo ">>> Test with:"
-echo "  curl -H 'Host: app1.com' http://192.168.56.110/"
-echo "  curl -H 'Host: app2.com' http://192.168.56.110/"
-echo "  curl http://192.168.56.110/            # default → app3"
-
-kubectl get pods -o wide
-kubectl get svc
-kubectl get ingress
+# Verify real routing, including the rule with no host.
+for host in app1.com app2.com unknown.example 192.168.56.110; do
+  case "$host" in
+    app1.com) expected="App 1" ;;
+    app2.com) expected="App 2" ;;
+    *)        expected="App 3" ;;
+  esac
+  for attempt in {1..30}; do
+    if curl -fsS --max-time 5 -H "Host: $host" http://192.168.56.110/ | grep -q "$expected"; then
+      echo "$host -> $expected"
+      break
+    fi
+    if [[ "$attempt" == 30 ]]; then
+      echo "Ingress failed for $host (expected $expected)" >&2
+      exit 1
+    fi
+    sleep 2
+  done
+done
+kubectl get deployments,services,ingress

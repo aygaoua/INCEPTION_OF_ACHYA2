@@ -1,47 +1,30 @@
 # -*- mode: ruby -*-
-# vi: set ft=ruby :
+Vagrant.configure("2") do |config|
+  config.vm.box = "iot/rocky-10.3"
+  config.vm.box_url = "https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-Vagrant-Vbox-10.3-20261112.0.x86_64.vagrant.virtualbox.box"
+  config.vm.box_download_checksum_type = "sha256"
+  config.vm.box_download_checksum = "fada788c989a56d2e82668b1b09b4bbb9460f578b15f1e92b5b3052c5284a7ff"
+  config.vm.synced_folder ".", "/vagrant", disabled: true
 
-# Inception-of-Things - Part 2: K3s and Three Simple Applications
-#
-# Single VM:
-#   - azgaouaS   (K3s server mode)         -> 192.168.56.110
-#
-# Resources: 1 CPU, 512 MB RAM (or 1024 MB)
-# SSH: passwordless access via Vagrant default key
-#
-# This VM runs 3 web applications accessible via HOST-based routing:
-#   app1.com  -> app1
-#   app2.com  -> app2 (3 replicas)
-#   default   -> app3
+  config.vm.provision "network", type: "shell", run: "always", inline: <<~SHELL
+    set -euo pipefail
+    # Vagrant can assign the host-only adapter a lower metric than NAT.
+    restorecon /etc/NetworkManager/system-connections/enp0s8.nmconnection
+    profile=$(nmcli -g GENERAL.CONNECTION device show enp0s8)
+    nmcli connection modify "$profile" ipv4.never-default yes ipv6.never-default yes
+    nmcli device reapply enp0s8
+  SHELL
 
-VAGRANTFILE_API_VERSION = "2"
-
-VM_BOX       = "ubuntu/jammy64"
-VM_BOX_URL   = "https://cloud-images.ubuntu.com/releases/22.04/release/ubuntu-22.04-server-cloudimg-amd64-vagrant.box"
-VM_CPUS      = 1
-VM_MEMORY    = 1024
-NETWORK_IP_S = "192.168.56.110"
-
-Vagrant.configure(VAGRANTFILE_API_VERSION) do |config|
-
-  config.vm.define "azgaouaS" do |control|
-    control.vm.box = VM_BOX
-    control.vm.box_url = VM_BOX_URL
-    control.vm.hostname = "azgaouaS"
-
-    # Private network with dedicated IP
-    control.vm.network "private_network", ip: NETWORK_IP_S
-
-    # Provider settings (VirtualBox)
-    control.vm.provider "virtualbox" do |v|
-      v.name = "azgaouaS"
-      v.cpus = VM_CPUS
-      v.memory = VM_MEMORY
+  config.vm.define "aygaouaS" do |server|
+    server.vm.hostname = "aygaouaS"
+    server.vm.network "private_network", ip: "192.168.56.110"
+    server.vm.provider "virtualbox" do |vb|
+      vb.name = "aygaouaS"
+      vb.cpus = 2
+      vb.memory = 2048
     end
-
-    # Provision: install K3s server + kubectl + deploy 3 apps + Ingress
-    control.vm.provision "shell", path: "scripts/setup_k3s.sh"
-    control.vm.provision "shell", path: "scripts/deploy_apps.sh"
+    server.vm.provision "shell", path: "scripts/setup_k3s.sh"
+    server.vm.provision "file", source: "confs/", destination: "/home/vagrant/confs"
+    server.vm.provision "shell", path: "scripts/deploy_apps.sh"
   end
-
 end

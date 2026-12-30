@@ -1,58 +1,37 @@
 #!/bin/bash
-# ============================================================================
-# setup_k3s.sh — K3s Server for Part 2
-# Three web applications with Ingress-based HOST routing
-# ============================================================================
-set -e
+set -euo pipefail
 
-echo ">>> Installing prerequisites..."
-apt-get update -y && apt-get install -y curl ca-certificates gnupg lsb-release
-
-# Add swap to prevent K3s OOM on low-memory VMs
-if [ ! -f /swapfile ]; then
-  echo ">>> Adding 1 GB swapfile..."
+# Keep the VM responsive during image pulls and K3s startup.
+if [[ ! -f /swapfile ]]; then
+  install -m 600 /dev/null /swapfile
   fallocate -l 1G /swapfile
-  chmod 600 /swapfile
   mkswap /swapfile
-  swapon /swapfile
-  echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
+swapon --show=NAME --noheadings | grep -qx /swapfile || swapon /swapfile
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 
-echo ">>> Installing K3s in server mode..."
-curl -sfL https://get.k3s.io | sh -s - server \
-  --cluster-init \
-  --tls-san 192.168.56.110 \
-  --advertise-address 192.168.56.110 \
-  --node-ip 192.168.56.110 \
-  --write-kubeconfig-mode 644 \
-  --disable=traefik
+# K3s pod and service networks on Rocky Linux.
+firewall-cmd --permanent --zone=trusted --add-source=10.42.0.0/16
+firewall-cmd --permanent --zone=trusted --add-source=10.43.0.0/16
+firewall-cmd --permanent --add-service=http
+firewall-cmd --reload
 
-echo ">>> Waiting for K3s API server to be ready..."
-for i in $(seq 1 60); do
-  if kubectl cluster-info >/dev/null 2>&1; then
-    echo ">>> K3s server is ready."
-    break
-  fi
-  sleep 2
-done
-if ! kubectl cluster-info >/dev/null 2>&1; then
-  echo "!!! ERROR: K3s API server did not become ready."
-  exit 1
-fi
+# A single server uses K3s's default SQLite datastore.
+curl -fsSL --connect-timeout 10 --retry 3 https://get.k3s.io | sh -s - server \
+  --node-ip 192.168.56.110 --advertise-address 192.168.56.110 \
+  --tls-san 192.168.56.110 --flannel-iface enp0s8 \
+  --disable metrics-server --disable local-storage
 
-echo ">>> Installing kubectl..."
-ln -sf /usr/local/bin/kubectl /usr/bin/kubectl
+# Rocky sudo uses a secure PATH that excludes /usr/local/bin.
+ln -sfn /usr/local/bin/kubectl /usr/bin/kubectl
 
-# Install ingress controller (NGINX Ingress)
-echo ">>> Installing NGINX Ingress Controller..."
-kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.8.2/deploy/static/provider/cloud/deploy.yaml 2>/dev/null || \
-  kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/baremetal/deploy.yaml
+# The API can return an empty node list during bootstrap.
+kubectl wait --for=create node/aygaouas --timeout=180s
+kubectl wait --for=condition=Ready node/aygaouas --timeout=180s
+kubectl get --raw=/readyz
+echo
+kubectl get nodes -o wide
 
-echo ">>> Waiting for Ingress Controller to be ready..."
-kubectl wait --namespace ingress-nginx \
-  --for=condition=ready pod \
-  --selector=app.kubernetes.io/component=controller \
-  --timeout=120s 2>/dev/null || echo ">>> Ingress controller still starting, will be ready soon."
-
-echo ">>> K3s server + Ingress setup complete."
-kubectl get nodes
+# K3s installs its bundled Ingress controller asynchronously via Helm.
+kubectl -n kube-system wait --for=create deployment/traefik --timeout=240s
+kubectl -n kube-system rollout status deployment/traefik --timeout=240s

@@ -1,37 +1,95 @@
-# Bonus: GitLab Helm values
-# Integrates GitLab locally with the K3d cluster (Part 3 workloads).
-# Requires: helm, gitlab Helm repo, a K3d cluster named "mycluster".
-
-global:
-  hosts:
-    domain: local.gitlab.io
-    http:
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitlab
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gitlab-data
+  namespace: gitlab
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab
+  namespace: gitlab
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 1500
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: gitlab
+  template:
+    metadata:
+      labels:
+        app: gitlab
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 90
+      containers:
+        - name: gitlab
+          image: gitlab/gitlab-ce:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            - name: GITLAB_OMNIBUS_CONFIG
+              value: |
+                external_url 'http://gitlab.gitlab.svc.cluster.local'
+                letsencrypt['enable'] = false
+                prometheus_monitoring['enable'] = false
+                puma['worker_processes'] = 0
+                sidekiq['concurrency'] = 5
+                postgresql['shared_buffers'] = '128MB'
+                gitlab_rails['gitlab_signup_enabled'] = false
+          resources:
+            requests:
+              cpu: 500m
+              memory: 3Gi
+          readinessProbe:
+            # GitLab restricts its readiness endpoint to loopback.
+            exec:
+              command: ["curl", "-fsS", "--max-time", "4", "http://127.0.0.1/-/readiness"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: persistent
+              mountPath: /etc/gitlab
+              subPath: config
+            - name: persistent
+              mountPath: /var/opt/gitlab
+              subPath: data
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: persistent
+          persistentVolumeClaim:
+            claimName: gitlab-data
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitlab
+  namespace: gitlab
+spec:
+  type: ClusterIP
+  selector:
+    app: gitlab
+  ports:
+    - name: http
       port: 80
-      nodePort: 30080
-    https:
-      port: 443
-      nodePort: 30443
-  ssh:
-    port: 22
-    nodePort: 30022
-
-nginx:
-  # Expose GitLab via NodePort so it is reachable from the host VM
-  service:
-    type: NodePort
-    httpNodePort: 30080
-    httpsNodePort: 30443
-    sshNodePort: 30022
-
-# Ensure GitLab can reach the K3d cluster services (Part 3: argocd + dev namespaces)
-gitlab:
-  runner:
-    # GitLab CI runners register against this GitLab instance
-    enabled: false
-
-# Notes:
-# - GitLab root password is stored in secret: gitlab-gitlab-initial-root-password
-# - After install, configure a GitLab CI/CD pipeline (in your repo) that deploys
-#   the Part 3 application (p3/confs/deployment.yaml) to the dev namespace via kubectl/k3d.
-# - Everything from Part 3 (argocd, dev namespace, v1/v2 app) continues to run;
-#   GitLab is an additional local source for continuous deployment.
+      targetPort: http

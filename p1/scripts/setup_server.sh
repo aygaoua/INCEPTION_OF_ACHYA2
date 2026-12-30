@@ -1,47 +1,37 @@
 #!/bin/bash
-# ============================================================================
-# setup_server.sh — K3s Server (Controller) on azgaouaS
-# Part 1: K3s and Vagrant
-# ============================================================================
-set -e
+set -euo pipefail
 
-echo ">>> Installing prerequisites..."
-apt-get update -y && apt-get install -y curl ca-certificates gnupg lsb-release
+# Keep the single-CPU VM usable during image pulls and K3s startup.
+if [[ ! -f /swapfile ]]; then
+  install -m 600 /dev/null /swapfile
+  fallocate -l 1G /swapfile
+  mkswap /swapfile
+fi
+swapon --show=NAME --noheadings | grep -qx /swapfile || swapon /swapfile
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 
-echo ">>> Installing K3s in server (controller) mode..."
-# Install K3s server with minimal footprint (no Traefik, no metrics, no storage/cloud controllers):
-curl -sfL https://get.k3s.io | sh -s - server \
-  --cluster-init \
-  --tls-san 192.168.56.110 \
-  --advertise-address 192.168.56.110 \
-  --node-ip 192.168.56.110 \
-  --write-kubeconfig-mode 644 \
-  --disable traefik \
-  --disable servicelb \
-  --disable metrics-server \
-  --disable local-storage
+# K3s pod and service networks on Rocky Linux.
+firewall-cmd --permanent --zone=trusted --add-source=10.42.0.0/16
+firewall-cmd --permanent --zone=trusted --add-source=10.43.0.0/16
+firewall-cmd --permanent --zone=trusted --add-source=192.168.56.111/32
+firewall-cmd --reload
+install -D -m 600 /home/vagrant/.agent-token /etc/rancher/k3s/agent-token
+rm -f /home/vagrant/.agent-token
 
-echo ">>> Waiting for K3s to be ready..."
-for i in $(seq 1 30); do
-  if kubectl get nodes >/dev/null 2>&1; then
-    echo ">>> K3s server is ready."
-    break
-  fi
-  sleep 2
-done
+# A single server uses K3s's default SQLite datastore.
+curl -fsSL --connect-timeout 10 --retry 3 https://get.k3s.io | sh -s - server \
+  --node-ip 192.168.56.110 --advertise-address 192.168.56.110 \
+  --tls-san 192.168.56.110 --flannel-iface enp0s8 \
+  --disable metrics-server --disable local-storage \
+  --disable traefik --disable servicelb \
+  --agent-token-file /etc/rancher/k3s/agent-token
 
-echo ">>> Installing kubectl (symlink to K3s bundled kubectl)..."
-ln -sf /usr/local/bin/kubectl /usr/bin/kubectl
+# Rocky sudo uses a secure PATH that excludes /usr/local/bin.
+ln -sfn /usr/local/bin/kubectl /usr/bin/kubectl
 
-echo ">>> Retrieving K3s node token..."
-TOKEN=$(cat /var/lib/rancher/k3s/server/node-token)
-
-echo ">>> Saving token to synced folder for worker to join..."
-echo "$TOKEN" > /vagrant/node-token.txt 2>/dev/null || echo "$TOKEN" > /tmp/node-token.txt
-
-echo ">>> K3s server setup complete."
-echo ">>> Node token: $TOKEN"
-echo ">>> Server IP: 192.168.56.110"
-
-# Verify
-kubectl get nodes
+# The API can return an empty node list during bootstrap.
+kubectl wait --for=create node/aygaouas --timeout=180s
+kubectl wait --for=condition=Ready node/aygaouas --timeout=180s
+kubectl get --raw=/readyz
+echo
+kubectl get nodes -o wide

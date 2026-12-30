@@ -1,51 +1,30 @@
 #!/bin/bash
-# ============================================================================
-# setup_worker.sh — K3s Agent (Worker) on azgaouaSW
-# Part 1: K3s and Vagrant
-# ============================================================================
-set -e
+set -euo pipefail
 
-echo ">>> Updating package list..."
-apt-get update -y
+firewall-cmd --permanent --zone=trusted --add-source=10.42.0.0/16
+firewall-cmd --permanent --zone=trusted --add-source=10.43.0.0/16
+firewall-cmd --permanent --zone=trusted --add-source=192.168.56.110/32
+firewall-cmd --reload
+install -D -m 600 /home/vagrant/.agent-token /etc/rancher/k3s/agent-token
+rm -f /home/vagrant/.agent-token
 
-echo ">>> Installing prerequisites..."
-apt-get install -y \
-  curl \
-  ca-certificates \
-  gnupg \
-  lsb-release
-
-echo ">>> Retrieving K3s node token from synced folder..."
-TOKEN=""
-if [ -f /vagrant/node-token.txt ]; then
-  TOKEN=$(cat /vagrant/node-token.txt)
-elif [ -f /tmp/node-token.txt ]; then
-  TOKEN=$(cat /tmp/node-token.txt)
-fi
-
-if [ -z "$TOKEN" ]; then
-  echo "!!! ERROR: Could not find K3s node token."
-  echo "!!! Make sure the server VM was provisioned first and the token file exists."
-  exit 1
-fi
-
-echo ">>> Installing K3s in agent mode..."
-curl -sfL https://get.k3s.io | sh -s - agent \
+# On Rocky the systemd notify handshake can stall after the node joins.
+# Start with Type=exec and check Kubernetes readiness directly below.
+curl -fsSL --connect-timeout 10 --retry 3 https://get.k3s.io | INSTALL_K3S_TYPE=exec sh -s - agent \
   --server https://192.168.56.110:6443 \
-  --token "$TOKEN" \
-  --node-ip 192.168.56.111
+  --token-file /etc/rancher/k3s/agent-token \
+  --node-ip 192.168.56.111 --flannel-iface enp0s8
 
-echo ">>> Installing kubectl (symlink to K3s bundled kubectl)..."
-ln -sf /usr/local/bin/kubectl /usr/bin/kubectl
-
-echo ">>> Waiting for K3s agent to join the cluster..."
-for i in $(seq 1 30); do
-  if kubectl get nodes >/dev/null 2>&1; then
-    echo ">>> K3s agent has joined the cluster."
-    break
+ln -sfn /usr/local/bin/kubectl /usr/bin/kubectl
+export KUBECONFIG=/var/lib/rancher/k3s/agent/kubelet.kubeconfig
+for attempt in {1..90}; do
+  if [[ -s "$KUBECONFIG" ]] && curl -fsS --max-time 2 http://127.0.0.1:10248/healthz >/dev/null 2>&1 &&
+     [[ $(kubectl --request-timeout=5s get node aygaouasw -o 'jsonpath={.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null) == True ]]; then
+    systemctl is-active k3s-agent
+    kubectl get node aygaouasw -o wide
+    exit 0
   fi
   sleep 2
 done
-
-echo ">>> K3s agent setup complete."
-kubectl get nodes
+echo "K3s worker failed to become Ready. Check journalctl -u k3s-agent." >&2
+exit 1

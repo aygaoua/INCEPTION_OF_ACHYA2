@@ -2,7 +2,7 @@
 
 A System Administration project introducing Kubernetes using **K3s**, **K3d**, **Vagrant**, and **Argo CD**.
 
-> **Subject:** `/home/azgaoua/films/en.subject.pdf` (Version 4.1)
+See the [subject](en.subject.pdf) and [step-by-step test guide](to_test.md).
 
 ## Project Overview
 
@@ -21,10 +21,9 @@ This project is a minimal introduction to Kubernetes. You will learn to:
 inception-of-things/
 ├── p1/                 # Part 1: K3s and Vagrant
 │   ├── Vagrantfile
-│   ├── scripts/
-│   │   ├── setup_server.sh      # K3s server setup on azgaouaS
-│   │   └── setup_worker.sh      # K3s agent setup on azgaouaSW
-│   └── confs/                 # Configuration files
+│   └── scripts/
+│       ├── setup_server.sh      # K3s server setup on aygaouaS
+│       └── setup_worker.sh      # K3s agent setup on aygaouaSW
 ├── p2/                 # Part 2: K3s and three simple applications
 │   ├── Vagrantfile
 │   ├── scripts/
@@ -46,13 +45,13 @@ inception-of-things/
 | Item | Specification |
 |------|--------------|
 | Machines | 2 VMs |
-| VM 1 hostname | `azgaouaS` (login + S) |
+| VM 1 hostname | `aygaouaS` (login + S) |
 | VM 1 IP | `192.168.56.110` |
 | VM 1 role | K3s **server** (controller mode) |
-| VM 2 hostname | `azgaouaSW` (login + SW) |
+| VM 2 hostname | `aygaouaSW` (login + SW) |
 | VM 2 IP | `192.168.56.111` |
 | VM 2 role | K3s **agent** mode |
-| Resources | 1 CPU, 512 MB RAM (or 1024 MB) |
+| Resources | 1 CPU, 1024 MiB RAM |
 | SSH | Passwordless SSH on both machines |
 | Vagrantfile | Must specify `config.vm.box_url` (distribution image or self-built box) |
 | kubectl | Must be installed |
@@ -64,11 +63,15 @@ inception-of-things/
 
 ### Getting Started (Part 1)
 
-1. Choose a Linux distribution (e.g., Ubuntu, Debian, Rocky Linux)
-2. Find the official box URL from the distribution
-3. Write `p1/Vagrantfile` with 2 VM definitions
-4. Write provisioning scripts to install K3s and kubectl
-5. Run `vagrant up` in `p1/`
+Both Vagrantfiles use the official Rocky Linux 10.3 VirtualBox image with a pinned checksum. K3s uses SQLite on the single server. The agent gets its own join secret over SSH. Vagrant keeps a private copy under `p1/.vagrant/`.
+
+```bash
+cd p1
+vagrant up --no-parallel
+vagrant ssh aygaouaS -c 'sudo kubectl get nodes -o wide'
+```
+
+Destroy the P1 VMs before starting P2 because both parts use the same server name and private IP.
 
 ---
 
@@ -81,7 +84,7 @@ inception-of-things/
 | Machines | 1 VM |
 | K3s mode | Server mode |
 | IP | `192.168.56.110` |
-| Hostname | `azgaouaS` |
+| Hostname | `aygaouaS` |
 | Applications | 3 web applications |
 | Access method | Based on HOST header |
 | app1.com | → app1 |
@@ -91,10 +94,7 @@ inception-of-things/
 
 ### Getting Started (Part 2)
 
-1. Single VM with K3s server
-2. Deploy 3 simple web apps (e.g., nginx with different content)
-3. Create Ingress resource with host-based routing
-4. Test with `curl -H "Host: app1.com" http://192.168.56.110/`
+From the repository root, run `cd p2 && vagrant up`. Vagrant transfers the manifests over SSH. K3s installs Traefik and the deployment script verifies all three NGINX applications, including the fallback route.
 
 ---
 
@@ -137,56 +137,15 @@ inception-of-things/
 
 ---
 
-## Submission Checklist
+## Switch between GitHub and local GitLab
 
-- [ ] `p1/Vagrantfile` exists with box_url specified
-- [ ] `p1/scripts/` has provisioning scripts
-- [ ] `p1/confs/` has K3s config files
-- [ ] `p2/Vagrantfile` exists
-- [ ] `p2/scripts/` and `p2/confs/` populated
-- [ ] `p3/scripts/` has package install script
-- [ ] `p3/confs/` has K3d/Argo CD manifests
-- [ ] Public GitHub repository created with login in name
-- [ ] `bonus/` populated (only if mandatory is flawless)
-
----
-
-## Useful Commands
+Start with P3 running. The bonus installer provisions GitLab CE with persistent storage and copies the three P3 manifests into a local project. The version commands commit changes to local GitLab, then check the revision and response served on port 8888.
 
 ```bash
-# Check network interfaces
-ip a
-
-# SSH into VMs
-vagrant ssh azgaouaS
-vagrant ssh azgaouaSW
-
-# Check K3s nodes
-kubectl get nodes
-
-# Check pods
-kubectl get pods -A
-
-# Test app access
-curl -H "Host: app1.com" http://192.168.56.110/
-curl -H "Host: app2.com" http://192.168.56.110/
-curl http://192.168.56.110/  # default → app3
-
-# K3d cluster
-k3d cluster list
-k3d cluster create mycluster
-
-# Argo CD
-kubectl get ns
-kubectl get pods -n dev
-kubectl get pods -n argocd
+./bonus/scripts/install-gitlab.sh
+./bonus/scripts/gitops.py gitlab v1
+./bonus/scripts/gitops.py gitlab v2
+./bonus/scripts/gitops.py github
 ```
 
----
-
-## Next Steps
-
-1. **Choose your Linux distribution** and find its official Vagrant box URL
-2. **Create `p1/Vagrantfile`** - see the example in the subject document
-3. **Write provisioning scripts** for K3s server and agent installation
-4. **Test with `vagrant up`** in the `p1/` directory
+See [the test guide](to_test.md) for GitLab browser access, cleanup and the public repository naming requirement.

@@ -4,10 +4,8 @@ metadata:
   name: apps-ingress
   labels:
     app: apps-ingress
-  annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /
 spec:
-  ingressClassName: nginx
+  ingressClassName: traefik
   rules:
   - host: app1.com
     http:
