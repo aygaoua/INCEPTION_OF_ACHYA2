@@ -26,8 +26,8 @@ Vagrant.configure("2") do |config|
   SHELL
 
   [
-    ["aygaouaS",  "192.168.56.110", "setup_server.sh"],
-    ["aygaouaSW", "192.168.56.111", "setup_worker.sh"]
+    ["azgaouaS",  "192.168.56.110", "setup_server.sh"],
+    ["azgaouaSW", "192.168.56.111", "setup_worker.sh"]
   ].each do |name, ip, script|
     config.vm.define name do |node|
       node.vm.hostname = name

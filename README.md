@@ -22,8 +22,8 @@ inception-of-things/
 ├── p1/                 # Part 1: K3s and Vagrant
 │   ├── Vagrantfile
 │   └── scripts/
-│       ├── setup_server.sh      # K3s server setup on aygaouaS
-│       └── setup_worker.sh      # K3s agent setup on aygaouaSW
+│       ├── setup_server.sh      # K3s server setup on azgaouaS
+│       └── setup_worker.sh      # K3s agent setup on azgaouaSW
 ├── p2/                 # Part 2: K3s and three simple applications
 │   ├── Vagrantfile
 │   ├── scripts/
@@ -45,10 +45,10 @@ inception-of-things/
 | Item | Specification |
 |------|--------------|
 | Machines | 2 VMs |
-| VM 1 hostname | `aygaouaS` (login + S) |
+| VM 1 hostname | `azgaouaS` (login + S) |
 | VM 1 IP | `192.168.56.110` |
 | VM 1 role | K3s **server** (controller mode) |
-| VM 2 hostname | `aygaouaSW` (login + SW) |
+| VM 2 hostname | `azgaouaSW` (login + SW) |
 | VM 2 IP | `192.168.56.111` |
 | VM 2 role | K3s **agent** mode |
 | Resources | 1 CPU, 1024 MiB RAM |
@@ -68,7 +68,7 @@ Both Vagrantfiles use the official Rocky Linux 10.3 VirtualBox image with a pinn
 ```bash
 cd p1
 vagrant up --no-parallel
-vagrant ssh aygaouaS -c 'sudo kubectl get nodes -o wide'
+vagrant ssh azgaouaS -c 'sudo kubectl get nodes -o wide'
 ```
 
 Destroy the P1 VMs before starting P2 because both parts use the same server name and private IP.
@@ -84,7 +84,7 @@ Destroy the P1 VMs before starting P2 because both parts use the same server nam
 | Machines | 1 VM |
 | K3s mode | Server mode |
 | IP | `192.168.56.110` |
-| Hostname | `aygaouaS` |
+| Hostname | `azgaouaS` |
 | Applications | 3 web applications |
 | Access method | Based on HOST header |
 | app1.com | → app1 |

@@ -19,9 +19,9 @@ ln -sfn /usr/local/bin/kubectl /usr/bin/kubectl
 export KUBECONFIG=/var/lib/rancher/k3s/agent/kubelet.kubeconfig
 for attempt in {1..90}; do
   if [[ -s "$KUBECONFIG" ]] && curl -fsS --max-time 2 http://127.0.0.1:10248/healthz >/dev/null 2>&1 &&
-     [[ $(kubectl --request-timeout=5s get node aygaouasw -o 'jsonpath={.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null) == True ]]; then
+     [[ $(kubectl --request-timeout=5s get node azgaouasw -o 'jsonpath={.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null) == True ]]; then
     systemctl is-active k3s-agent
-    kubectl get node aygaouasw -o wide
+    kubectl get node azgaouasw -o wide
     exit 0
   fi
   sleep 2

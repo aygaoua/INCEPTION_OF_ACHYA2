@@ -6,7 +6,7 @@ Commands below cover mandatory Parts 1–3 and the optional bonus. Run them from
 >
 > P3 requires the configured GitHub repository to be publicly fetchable by Argo CD. Check this before testing GitOps:
 > ```bash
-> git ls-remote https://github.com/aygaoua/INCEPTION_OF_ACHYA2.git main
+> git ls-remote https://github.com/aygaoua/azgaoua-INCEPTION_OF_ACHYA2.git main
 > ```
 
 ## Prerequisites
@@ -15,7 +15,7 @@ P1 and P2 download the official Rocky Linux 10.3 VirtualBox box and verify its c
 
 If `vagrant ssh` exits with code 255 immediately after the first boot, Rocky can temporarily delay new connections from the VirtualBox NAT address after Vagrant’s SSH probes time out. Allow up to three minutes after the probes and retry. Keep the existing VM running.
 
-For the subject’s naming rule the VM names use `aygaoua`. The public repository name also needs a team login. If renaming the GitHub repository to `aygaoua-inception-of-things`, first use GitHub Settings, then update both `origin` and the `repoURL` in `p3/confs/argocd-app.yaml` to the new URL and commit the manifest. Keep the existing URL until the new repository is publicly reachable.
+The Intra login is `azgaoua`. The VMs are `azgaouaS` and `azgaouaSW`, and the public repository is `azgaoua-INCEPTION_OF_ACHYA2`.
 
 ```bash
 vagrant --version
@@ -34,11 +34,11 @@ python3 --version # bonus only
 cd p1
 vagrant up --no-parallel
 vagrant status
-vagrant ssh aygaouaS -c 'sudo systemctl is-active k3s; sudo kubectl get --raw=/readyz; echo; sudo kubectl get nodes -o wide'
-vagrant ssh azgaouSW -c 'sudo systemctl is-active k3s-agent; ip -brief address'
+vagrant ssh azgaouaS -c 'sudo systemctl is-active k3s; sudo kubectl get --raw=/readyz; echo; sudo kubectl get nodes -o wide'
+vagrant ssh azgaouaSW -c 'sudo systemctl is-active k3s-agent; ip -brief address'
 ```
 
-Expect both services to be active, the API readiness result to be `ok`, and two `Ready` nodes at `192.168.56.110` and `192.168.56.111`. `vagrant ssh aygaouaS` and `vagrant ssh aygaouaSW` from the host should connect without a password.
+Expect both services to be active, the API readiness result to be `ok`, and two `Ready` nodes at `192.168.56.110` and `192.168.56.111`. `vagrant ssh azgaouaS` and `vagrant ssh azgaouaSW` from the host should connect without a password.
 
 ### Clean up before P2
 
@@ -54,7 +54,7 @@ cd ..
 ```bash
 cd p2
 vagrant up
-vagrant ssh aygaouaS -c 'sudo systemctl is-active k3s; sudo kubectl get nodes -o wide; sudo kubectl get ingress; sudo kubectl get deployments'
+vagrant ssh azgaouaS -c 'sudo systemctl is-active k3s; sudo kubectl get nodes -o wide; sudo kubectl get ingress; sudo kubectl get deployments'
 ```
 
 Test the Ingress from the host:
@@ -69,7 +69,7 @@ curl -fsS http://192.168.56.110/
 Expected responses contain App 1, App 2, App 3, and App 3 respectively. Confirm app 2 has three ready replicas:
 
 ```bash
-vagrant ssh aygaouaS -c 'sudo kubectl rollout status deployment/app1-deployment --timeout=180s; sudo kubectl rollout status deployment/app2-deployment --timeout=180s; sudo kubectl rollout status deployment/app3-deployment --timeout=180s; sudo kubectl get deployment app2-deployment'
+vagrant ssh azgaouaS -c 'sudo kubectl rollout status deployment/app1-deployment --timeout=180s; sudo kubectl rollout status deployment/app2-deployment --timeout=180s; sudo kubectl rollout status deployment/app3-deployment --timeout=180s; sudo kubectl get deployment app2-deployment'
 ```
 
 ### Clean up before P3

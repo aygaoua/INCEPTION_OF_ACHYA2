@@ -26,8 +26,8 @@ curl -fsSL --connect-timeout 10 --retry 3 https://get.k3s.io | sh -s - server \
 ln -sfn /usr/local/bin/kubectl /usr/bin/kubectl
 
 # The API can return an empty node list during bootstrap.
-kubectl wait --for=create node/aygaouas --timeout=180s
-kubectl wait --for=condition=Ready node/aygaouas --timeout=180s
+kubectl wait --for=create node/azgaouas --timeout=180s
+kubectl wait --for=condition=Ready node/azgaouas --timeout=180s
 kubectl get --raw=/readyz
 echo
 kubectl get nodes -o wide

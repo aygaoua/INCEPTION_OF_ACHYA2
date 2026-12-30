@@ -7,7 +7,7 @@ spec:
   project: default
   source:
     # Public GitHub repository (name contains a group member's login)
-    repoURL: https://github.com/aygaoua/INCEPTION_OF_ACHYA2.git
+    repoURL: https://github.com/aygaoua/azgaoua-INCEPTION_OF_ACHYA2.git
     targetRevision: main
     # Path within the repo where deployment.yaml lives
     path: p3/confs

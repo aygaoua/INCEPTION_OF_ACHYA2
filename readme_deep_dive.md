@@ -547,7 +547,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/azgaoua/inception-of-things-p3
+    repoURL: https://github.com/aygaoua/azgaoua-INCEPTION_OF_ACHYA2.git
     targetRevision: main
     path: p3/confs
   destination:
